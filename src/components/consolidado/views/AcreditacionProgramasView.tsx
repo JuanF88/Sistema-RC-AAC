@@ -43,6 +43,7 @@ type SortField =
   | "level"
   | "aacStart"
   | "aacEnd"
+  | "aacCgcaiDelivery"
   | "estado"
   | "proceso"
   | "enviadoMinisterio"
@@ -388,6 +389,9 @@ export function AcreditacionProgramasView({ rows, groupingMode, onExportReady, o
           break;
         case "aacEnd":
           result = compareText(left.aacEnd ?? "", right.aacEnd ?? "");
+          break;
+        case "aacCgcaiDelivery":
+          result = compareText(left.aacCgcaiDelivery ?? "", right.aacCgcaiDelivery ?? "");
           break;
         case "estado":
           result = compareText(leftEstado, rightEstado);
@@ -1009,6 +1013,14 @@ export function AcreditacionProgramasView({ rows, groupingMode, onExportReady, o
                       </button>
                     </th>
                   )}
+                  {!useFacultyGrouping && segment !== "acreditables" && (
+                    <th>
+                      <button type="button" className={styles.sortButton} onClick={() => handleSortChange("aacCgcaiDelivery")}>
+                        <span>Entrega al CGCAI</span>
+                        <span className={styles.sortIndicator}>{getSortIndicator("aacCgcaiDelivery")}</span>
+                      </button>
+                    </th>
+                  )}
                   {!useFacultyGrouping && segment === "acreditables" && (
                     <th>
                       <button type="button" className={styles.sortButton} onClick={() => handleSortChange("proceso")}>
@@ -1111,6 +1123,7 @@ export function AcreditacionProgramasView({ rows, groupingMode, onExportReady, o
                             </>
                           ) : (
                             <>
+                              <td className={styles.dateCell}>{formatDate(program.aacCgcaiDelivery)}</td>
                               <td className={styles.estadoCell}>
                                 <select
                                   className={styles.estadoSelect}
@@ -1137,7 +1150,7 @@ export function AcreditacionProgramasView({ rows, groupingMode, onExportReady, o
 
               <tfoot>
                 <tr>
-                  <td className={styles.footerLabel} colSpan={useFacultyGrouping ? 2 : segment === "acreditables" ? 7 : 8}>Consolidado</td>
+                  <td className={styles.footerLabel} colSpan={useFacultyGrouping ? 2 : segment === "acreditables" ? 7 : 9}>Consolidado</td>
                   {segment === "acreditables" && !useFacultyGrouping ? (
                     <>
                       <td className={styles.footerCell}>{processSummary.informeCgcEnviado} ({formatPercent(processSummary.informeCgcEnviado, processSummary.total)})</td>
