@@ -8,7 +8,6 @@ import {
   DELIVERY_FIRST_REMINDER_MONTHS,
   DELIVERY_REMINDER_MONTHS,
   monthsLabel,
-  monthsStageLabel,
   remainingMonthsPhrase,
 } from "@/lib/alertSchedule";
 
@@ -29,6 +28,7 @@ type ProgramRow = {
   id: string;
   program: string | null;
   faculty: string | null;
+  snies: string | null;
   program_coordinator: string | null;
   program_coordinator_email: string | null;
   rc_end: string | null;
@@ -48,45 +48,44 @@ const ALERT_KIND_LABELS: Record<AlertKind, string> = {
   entrega: "Recordatorio de entrega",
 };
 
-// Nombre del proceso tal como se muestra en la fila "Proceso" del correo.
+// Nombre del tramite: fila "Tramite" de la tabla y final del titular.
 const PROCESS_NAMES: Record<AlertType, string> = {
-  rrc: "Renovación del Registro Calificado",
-  aac: "Renovación de la Acreditación en Alta Calidad",
+  rrc: "Renovación de Registro Calificado",
+  aac: "Renovación de Acreditación en Alta Calidad",
 };
 
-// Nombre largo del proceso, con artículo, para usarlo dentro de frases.
-const PROCESS_PHRASES: Record<AlertType, string> = {
-  rrc: "del Registro Calificado",
-  aac: "de la Acreditación en Alta Calidad",
-};
+// Texto de las plantillas v4 (Plantillas_Registro_Calificado-v4.pdf y
+// Plantillas_Acreditacion_Alta_Calidad-v4.pdf). Los fragmentos entre ** salen
+// en negrita en el recuadro "Aviso importante".
+const ALERT_INTRO_TEXT =
+  "Este es un sistema de seguimiento del Centro de Gestión de la Calidad y la Acreditación Institucional (CGCAI) diseñado para informar de manera oportuna sobre los tiempos clave de su programa y facilitar la planificación y el cumplimiento exitoso de sus trámites ante el Ministerio de Educación Nacional.";
 
-// Entidad receptora de la documentación, ya contraída con la preposición
-// ("al Centro...") para que las frases queden bien construidas.
-// Los dos procesos se entregan al CGCAI.
-const DELIVERY_TARGETS: Record<AlertType, string> = {
-  rrc: "al Centro de Gestión de la Calidad y la Acreditación Institucional",
-  aac: "al Centro de Gestión de la Calidad y la Acreditación Institucional",
-};
+const NOTICE_TITLE = "Aviso importante sobre esta notificación";
+const NOTICE_LEAD =
+  "Es un recordatorio automático programado según el calendario institucional. Por favor **haga caso omiso a este mensaje** si su programa";
 
-// Párrafo de cierre común a las tres etapas.
-function buildDeliveryClosingParagraph(deliveryTarget: string): string {
-  return `La documentación deberá ser entregada por el programa al CGCAI dentro del plazo establecido, para su correspondiente revisión y posterior trámite ante el Ministerio de Educación Nacional.`;
-}
+// El mismo aviso va en los 6 correos (RC y AAC, todas las etapas).
+const ALERT_NOTICE = {
+  text: `${NOTICE_LEAD} se encuentra en alguno de estos casos:`,
+  items: [
+    "**Documentación entregada:** Su programa **ya entregó formalmente la documentación completa** al CGCAI.",
+    "**Exención por Alta Calidad:** Su programa cuenta con **Acreditación en Alta Calidad vigente o inició su renovación** dentro de los tiempos establecidos.",
+  ],
+};
 
 type AlertStageContext = {
-  processPhrase: string;
-  deliveryTarget: string;
+  processName: string;
 };
 
 type AlertStage = {
-  /** Etiqueta del pill del encabezado, sin el prefijo "Alerta | ". */
+  /** Etiqueta del pill del encabezado, sin el prefijo "Recordatorio de seguimiento | ". */
   badge: string;
   /** Titular blanco del encabezado. */
   title: (context: AlertStageContext) => string;
-  /** Valor de la fila "Etapa" de la tabla. */
+  /** Valor de la fila "Hito de Seguimiento" de la tabla. */
   stageLabel: string;
-  /** Bloque "¿Qué debe hacer el programa?". */
-  instructions: (context: AlertStageContext) => string;
+  /** Bloque "¿Qué debe hacer el programa?", distinto para RC y AAC. */
+  instructions: Record<AlertType, string>;
   /** Cada alerta usa su propio degradado y escala de titular. */
   gradientFrom: string;
   gradientTo: string;
@@ -99,11 +98,13 @@ type AlertStage = {
 // pie) es común y vive en buildAlertTemplate.
 const ALERT_STAGES: Record<AlertKind, AlertStage> = {
   inicio: {
-    badge: "Inicio de renovación",
-    title: ({ processPhrase }) => `Inicio del proceso de renovación ${processPhrase}`,
-    stageLabel: "Inicio del proceso de renovación",
-    instructions: ({ processPhrase, deliveryTarget }) =>
-      `A partir de esta notificación, se debe iniciar el proceso de autoevaluación y la preparación de la documentación requerida para la renovación ${processPhrase}.\n\n${buildDeliveryClosingParagraph(deliveryTarget)}`,
+    badge: "Inicio de proceso",
+    title: ({ processName }) => `Inicio de trámite: ${processName}`,
+    stageLabel: "Apertura de cronograma institucional",
+    instructions: {
+      rrc: "En esta etapa, el programa debe organizar su equipo de trabajo, revisar las condiciones de calidad vigentes establecidas por el Ministerio de Educación Nacional y planificar la recolección de evidencias para entregar la documentación al CGCAI antes de la fecha límite establecida.",
+      aac: "En esta etapa, el programa debe conformar o activar su equipo de autoevaluación, revisar los lineamientos vigentes del Consejo Nacional de Acreditación (CNA) y estructurar su plan de trabajo para cumplir con la entrega oportuna al CGCAI antes de la fecha límite establecida.",
+    },
     gradientFrom: "#f15a3c",
     gradientTo: "#f5a623",
     titleSize: 27,
@@ -112,11 +113,13 @@ const ALERT_STAGES: Record<AlertKind, AlertStage> = {
   recordatorio: {
     // Alerta preventiva: enfatiza revisar el avance, completar y organizar.
     badge: `${monthsLabel(DELIVERY_FIRST_REMINDER_MONTHS)} para la fecha límite`,
-    title: ({ processPhrase }) =>
-      `${remainingMonthsPhrase(DELIVERY_FIRST_REMINDER_MONTHS)} para entregar la documentación de renovación ${processPhrase}`,
-    stageLabel: monthsStageLabel(DELIVERY_FIRST_REMINDER_MONTHS),
-    instructions: ({ deliveryTarget }) =>
-      `${remainingMonthsPhrase(DELIVERY_FIRST_REMINDER_MONTHS)} para la fecha límite de entrega de la documentación. En este momento, el programa debe verificar el avance del proceso de autoevaluación, completar la información requerida y asegurar que la documentación se encuentre organizada para su entrega dentro del plazo establecido.\n\n${buildDeliveryClosingParagraph(deliveryTarget)}`,
+    title: ({ processName }) =>
+      `${remainingMonthsPhrase(DELIVERY_FIRST_REMINDER_MONTHS)} para entregar documentación: ${processName}`,
+    stageLabel: `Recordatorio preventivo (${monthsLabel(DELIVERY_FIRST_REMINDER_MONTHS)} antes de entrega interna)`,
+    instructions: {
+      rrc: "En esta etapa, el programa debe verificar el avance de su autoevaluación, completar los soportes requeridos y organizar la documentación para entregarla al CGCAI antes de la fecha límite establecida, permitiendo su revisión y posterior trámite ante el Ministerio de Educación Nacional.",
+      aac: "En esta etapa, el programa debe verificar el avance de su autoevaluación, completar los soportes requeridos y organizar la documentación para entregarla al CGCAI antes de la fecha límite establecida, permitiendo su revisión institucional y posterior trámite ante el Consejo Nacional de Acreditación (CNA) y el Ministerio de Educación Nacional.",
+    },
     gradientFrom: "#ff6a00",
     gradientTo: "#ffa800",
     titleSize: 29,
@@ -125,11 +128,12 @@ const ALERT_STAGES: Record<AlertKind, AlertStage> = {
   entrega: {
     // Alerta final: enfatiza finalizar, verificar y entregar.
     badge: `${monthsLabel(DELIVERY_REMINDER_MONTHS)} para la fecha límite`,
-    title: ({ processPhrase }) =>
-      `${remainingMonthsPhrase(DELIVERY_REMINDER_MONTHS)} para entregar la documentación de la renovación ${processPhrase}`,
-    stageLabel: "Etapa final de preparación y entrega",
-    instructions: ({ deliveryTarget }) =>
-      `${remainingMonthsPhrase(DELIVERY_REMINDER_MONTHS)} para la fecha límite de entrega de la documentación. En este momento, el programa debe finalizar la preparación de la información, verificar que la documentación requerida esté completa y realizar su entrega ${deliveryTarget} dentro del plazo establecido.\n\n${buildDeliveryClosingParagraph(deliveryTarget)}`,
+    title: ({ processName }) => `Último mes para entregar documentación: ${processName}`,
+    stageLabel: `Cierre de entrega interna (${monthsLabel(DELIVERY_REMINDER_MONTHS)} antes de fecha límite)`,
+    instructions: {
+      rrc: "En esta etapa final de preparación interna, el programa debe finalizar el documento maestro junto con todos los soportes exigidos y entregar la documentación completa al CGCAI antes de la fecha límite establecida, asegurando su revisión y radicación oportuna ante el Ministerio de Educación Nacional.",
+      aac: "En esta etapa final de preparación interna, el programa debe consolidar el informe de autoevaluación junto con la totalidad de sus anexos y radicar la documentación completa ante el CGCAI antes de la fecha límite establecida, garantizando los tiempos de revisión y presentación oportuna ante el CNA y el Ministerio de Educación Nacional.",
+    },
     gradientFrom: "#f57c00",
     gradientTo: "#ffb300",
     titleSize: 29,
@@ -137,15 +141,8 @@ const ALERT_STAGES: Record<AlertKind, AlertStage> = {
   },
 };
 
-const DELIVERY_DATE_LABELS: Record<AlertType, string> = {
-  rrc: "Fecha límite de entrega al CGCAI",
-  aac: "Fecha límite de entrega al CGCAI",
-};
-
-const EXPIRATION_DATE_LABELS: Record<AlertType, string> = {
-  rrc: "Fecha de vencimiento del Registro Calificado",
-  aac: "Fecha de vencimiento de la acreditación",
-};
+const FOOTER_TITLE = "Centro de Gestión de la Calidad y la Acreditación Institucional (CGCAI)";
+const FOOTER_TEXT = "Este mensaje fue generado automáticamente por el sistema institucional de seguimiento académico.";
 
 const CONTACT_EMAIL = process.env.ALERTS_CONTACT_EMAIL?.trim() || "acredigral@unicauca.edu.co";
 
@@ -356,7 +353,7 @@ export async function POST(request: Request) {
     const { data: program, error } = await client
       .from("consolidado_programas")
       .select(
-        "id, program, faculty, program_coordinator, program_coordinator_email, rc_end, rc_siga, aac_end, aac_cgcai_delivery",
+        "id, program, faculty, snies, program_coordinator, program_coordinator_email, rc_end, rc_siga, aac_end, aac_cgcai_delivery",
       )
       .eq("id", payload.programId)
       .single();
@@ -388,29 +385,26 @@ export async function POST(request: Request) {
     const deliveryDate = payload.alertType === "rrc" ? record.rc_siga : record.aac_cgcai_delivery;
 
     const stage = ALERT_STAGES[payload.alertKind];
-    const stageContext = {
-      processPhrase: PROCESS_PHRASES[payload.alertType],
-      deliveryTarget: DELIVERY_TARGETS[payload.alertType],
-    };
+    const processName = PROCESS_NAMES[payload.alertType];
     const coordinatorName = record.program_coordinator?.trim() || "";
     // El saludo es generico a proposito: el nombre del coordinador se muestra
     // dentro de la tabla "Informacion del proceso", no en el encabezado.
-    const recipientName = "Estimado(a) coordinador(a)";
+    const recipientName = "Estimado(a) Coordinador(a) de Programa";
 
-    const alertTitle = stage.title(stageContext);
-    const explanation = `Esta alerta se genera en el marco del seguimiento que realiza el Centro de Gestión de la Calidad y la Acreditación Institucional (CGCAI) al proceso de renovación ${stageContext.processPhrase} de los programas académicos de la Universidad.`;
-    const instructions = stage.instructions(stageContext);
-    const accreditationNote =
-      "Si el programa se encuentra acreditado y cumple con los tiempos establecidos para la renovación de la Acreditación en Alta Calidad, no tendrá que realizar el trámite de renovación del Registro Calificado.";
+    const alertTitle = stage.title({ processName });
+    const explanation = ALERT_INTRO_TEXT;
+    const notice = ALERT_NOTICE;
+    const instructions = stage.instructions[payload.alertType];
     const contactText =
       "Para resolver inquietudes o realizar el envío de la información correspondiente al proceso, puede escribir al correo electrónico";
 
     const details = [
-      { label: "Programa", value: programName },
-      { label: "Proceso", value: PROCESS_NAMES[payload.alertType] },
-      { label: "Asunto", value: stage.stageLabel },
-      { label: EXPIRATION_DATE_LABELS[payload.alertType], value: formatDate(expirationDate) },
-      { label: DELIVERY_DATE_LABELS[payload.alertType], value: formatDate(deliveryDate) },
+      { label: "Programa Académico", value: programName },
+      { label: "Código SNIES", value: record.snies?.trim() || "-" },
+      { label: "Trámite", value: processName },
+      { label: "Hito de Seguimiento", value: stage.stageLabel },
+      { label: "Fecha límite entrega al CGCAI", value: formatDate(deliveryDate) },
+      { label: "Vencimiento acto administrativo", value: formatDate(expirationDate) },
       { label: "Coordinador(a)", value: coordinatorName || "-" },
       // La fila del gestor solo aparece cuando la facultad tiene alguno
       // asignado, para que el correo no muestre un campo vacio. Si hay varios,
@@ -430,34 +424,39 @@ export async function POST(request: Request) {
       "",
       explanation,
       "",
+      NOTICE_TITLE,
+      notice.text.replace(/\*\*/g, ""),
+      ...notice.items.map((item) => `- ${item.replace(/\*\*/g, "")}`),
+      "",
       "Información del proceso",
       ...details.map((item) => `${item.label}: ${item.value}`),
       "",
       "¿Qué debe hacer el programa?",
       instructions,
       "",
-      "Información importante",
-      accreditationNote,
-      "",
       `${contactText} ${CONTACT_EMAIL}.`,
       "",
-      "Este es un mensaje automático. Por favor, no responda a este correo.",
+      FOOTER_TITLE,
+      FOOTER_TEXT,
     ].join("\n");
 
     const html = buildAlertTemplate({
-      alertBadge: `Alerta | ${stage.badge}`,
+      alertBadge: `Recordatorio de seguimiento | ${stage.badge}`,
       title: alertTitle,
       programName,
       recipientName,
       introText: explanation,
+      noticeTitle: NOTICE_TITLE,
+      noticeText: notice.text,
+      noticeItems: notice.items,
       detailsTitle: "Información del proceso",
       details,
       actionTitle: "¿Qué debe hacer el programa?",
       actionText: instructions,
-      importantTitle: "Información importante",
-      importantText: accreditationNote,
       contactText,
       contactEmail: CONTACT_EMAIL,
+      footerTitle: FOOTER_TITLE,
+      footerText: FOOTER_TEXT,
       gradientFrom: stage.gradientFrom,
       gradientTo: stage.gradientTo,
       titleSize: stage.titleSize,

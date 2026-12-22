@@ -152,6 +152,7 @@ const ALERT_COLORS = {
   border: '#eef1f5',
   contactBg: '#f1f6fc',
   contactBlue: '#1b5fa8',
+  noticeText: '#26384c',
   footerBg: '#fcf7f3',
   footerText: '#b4653f',
 }
@@ -166,6 +167,40 @@ function renderAlertParagraphs(text = '', color = ALERT_COLORS.body) {
         `<p style="margin:0 0 12px; font-size:14.5px; line-height:1.65; color:${color}; word-break:break-word;">${escapeHtml(block).replace(/\n/g, '<br/>')}</p>`,
     )
     .join('')
+}
+
+// Escapa el texto y convierte los fragmentos **asi** en negrita.
+function renderInlineBold(text = '') {
+  return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+}
+
+// Recuadro azul "Aviso importante": frase inicial y, si hay, una lista de casos.
+function renderAlertNotice(title = '', text = '', items = []) {
+  const itemsHtml = (items || [])
+    .filter(Boolean)
+    .map(
+      (item) => `
+              <tr>
+                <td width="16" style="width:16px; padding:6px 0 0 4px; font-size:14px; line-height:1.6; color:${ALERT_COLORS.noticeText}; vertical-align:top;">&#8226;</td>
+                <td style="padding:6px 0 0; font-size:14px; line-height:1.6; color:${ALERT_COLORS.noticeText}; vertical-align:top; word-break:break-word;">${renderInlineBold(item)}</td>
+              </tr>`,
+    )
+    .join('')
+
+  return `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:separate;">
+      <tr>
+        <td bgcolor="${ALERT_COLORS.contactBg}" style="background-color:${ALERT_COLORS.contactBg}; border-left:4px solid ${ALERT_COLORS.contactBlue}; border-radius:0 12px 12px 0; padding:16px 20px;">
+          ${title ? `<p style="margin:0 0 8px; font-size:14.5px; font-weight:700; line-height:1.4; color:${ALERT_COLORS.navy};">${escapeHtml(title)}</p>` : ''}
+          <p style="margin:0; font-size:14px; line-height:1.6; color:${ALERT_COLORS.noticeText}; word-break:break-word;">${renderInlineBold(text)}</p>
+          ${itemsHtml
+            ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse; margin-top:2px;">${itemsHtml}
+            </table>`
+            : ''}
+        </td>
+      </tr>
+    </table>
+  `
 }
 
 function renderAlertSectionTitle(icon, title, circleBg = ALERT_COLORS.orangeSoft) {
@@ -212,6 +247,9 @@ function renderAlertDetailsTable(details = []) {
  *   programName?: string,
  *   recipientName?: string,
  *   introText?: string,
+ *   noticeTitle?: string,
+ *   noticeText?: string,
+ *   noticeItems?: string[],
  *   detailsTitle?: string,
  *   details?: Array<{ label: string, value: string }>,
  *   actionTitle?: string,
@@ -220,6 +258,7 @@ function renderAlertDetailsTable(details = []) {
  *   importantText?: string,
  *   contactText?: string,
  *   contactEmail?: string,
+ *   footerTitle?: string,
  *   footerText?: string,
  *   gradientFrom?: string,
  *   gradientTo?: string,
@@ -233,6 +272,9 @@ export function buildAlertTemplate({
   programName = '',
   recipientName = '',
   introText = '',
+  noticeTitle = '',
+  noticeText = '',
+  noticeItems = [],
   detailsTitle = 'Información del proceso',
   details = [],
   actionTitle = '',
@@ -241,6 +283,7 @@ export function buildAlertTemplate({
   importantText = '',
   contactText = '',
   contactEmail = '',
+  footerTitle = '',
   footerText = 'Este es un mensaje automático. Por favor, no responda a este correo.',
   gradientFrom = ALERT_COLORS.gradientFrom,
   gradientTo = ALERT_COLORS.gradientTo,
@@ -291,7 +334,7 @@ export function buildAlertTemplate({
           <td class="em-head" bgcolor="${gradientFrom}" style="background-color:${gradientFrom}; background-image:linear-gradient(90deg, ${gradientFrom} 0%, ${gradientTo} 100%); padding:${headerPadding}; border-radius:20px 20px 0 0;">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse; margin:0 0 16px;">
               <tr>
-                <td bgcolor="${ALERT_COLORS.orangeDeep}" style="background-color:${ALERT_COLORS.orangeDeep}; border-radius:14px; padding:6px 13px; color:#ffffff; font-size:11.5px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; line-height:1.4; mso-line-height-rule:exactly;">&#9888;&#65039;&nbsp; ${escapeHtml(alertBadge)}</td>
+                <td bgcolor="${ALERT_COLORS.orangeDeep}" style="background-color:${ALERT_COLORS.orangeDeep}; border-radius:14px; padding:6px 13px; color:#ffffff; font-size:11.5px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; line-height:1.4; mso-line-height-rule:exactly;">${escapeHtml(alertBadge)}</td>
               </tr>
             </table>
             <h1 class="em-title" style="margin:0 0 10px; font-size:${titleSize}px; line-height:1.28; font-weight:700; color:#ffffff;">${escapeHtml(title)}</h1>
@@ -306,6 +349,15 @@ export function buildAlertTemplate({
             ${renderAlertParagraphs(introText)}
           </td>
         </tr>
+
+        <!-- Aviso importante -->
+        ${noticeText
+          ? `<tr>
+          <td class="em-pad" style="padding:6px 28px 4px;">
+            ${renderAlertNotice(noticeTitle, noticeText, noticeItems)}
+          </td>
+        </tr>`
+          : ''}
 
         <!-- Informacion del proceso -->
         ${details && details.length
@@ -360,6 +412,7 @@ export function buildAlertTemplate({
         <!-- Pie -->
         <tr>
           <td align="center" style="border-top:1px solid #f2e6de; background-color:${ALERT_COLORS.footerBg}; padding:18px 24px; border-radius:0 0 20px 20px;">
+            ${footerTitle ? `<p style="margin:0 0 4px; font-size:12px; line-height:1.5; font-weight:700; color:${ALERT_COLORS.footerText};">${escapeHtml(footerTitle)}</p>` : ''}
             <span style="font-size:11.5px; line-height:1.6; color:${ALERT_COLORS.footerText};">&#128274;&nbsp; ${escapeHtml(footerText)}</span>
           </td>
         </tr>
