@@ -192,7 +192,7 @@ export function EstadisticasGenerales({ programs }: Props) {
   const facultyChartOptions = {
     credits: { enabled: false },
     chart: { type: "column", style: { fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif" } },
-    colors: ["#fc6f5b", "#fe965e", "#feceae", "#f59e0b", "#c2410c", "#7c4a36"],
+    colors: ["#fc6f5b", "#0d9488"],
     title: { text: "Programas por Facultad", style: { fontSize: "16px", fontWeight: "bold" } },
     xAxis: { categories: stats.facultyData.map((f) => f.name), title: { text: "Facultad" } },
     yAxis: { title: { text: "Cantidad de Programas" } },

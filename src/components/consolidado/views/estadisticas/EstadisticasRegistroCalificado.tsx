@@ -191,7 +191,7 @@ export function EstadisticasRegistroCalificado({ programs }: Props) {
   const facultyDistributionOptions = {
     credits: { enabled: false },
     chart: { type: "column", style: { fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif" } },
-    colors: ["#fc6f5b", "#fe965e"],
+    colors: ["#fc6f5b", "#0d9488"],
     title: { text: "Distribución por Facultad", style: { fontSize: "16px", fontWeight: "bold" } },
     xAxis: { categories: stats.facultyData.map((f) => f.name), title: { text: "Facultad" } },
     yAxis: { title: { text: "Cantidad de Programas" } },
